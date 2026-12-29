@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Pentagon room walkthrough</title>
+<meta name="robots" content="noindex,nofollow,noarchive,noimageindex">
+<meta name="referrer" content="no-referrer">
+<meta property="og:title" content="Pentagon room walkthrough">
+<meta property="og:site_name" content="Canada Studios">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+/* Canada Studios: after the Studio Designer Index and Standards/Agent Instructions/Design System */
+@font-face{font-family:"Alte Haas Grotesk";src:url("../fonts/AlteHaasGroteskRegular.ttf") format("truetype");font-weight:400;font-display:swap}
+@font-face{font-family:"Alte Haas Grotesk";src:url("../fonts/AlteHaasGroteskBold.ttf") format("truetype");font-weight:700;font-display:swap}
+:root{color-scheme:light;--paper:#fff;--ink:rgba(0,0,0,.85);--mute:#666;--rule:rgba(0,0,0,.12);--rule2:rgba(0,0,0,.25);--sage:rgba(210,212,200,.51)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:#fff;color:var(--ink);font:13px/1.45 "Alte Haas Grotesk","Helvetica Neue",Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab;outline-offset:-4px}
+canvas.drag{cursor:grabbing}
+button{font:inherit;color:inherit;background:none;border:0;border-radius:0;cursor:pointer;min-height:44px;min-width:44px;padding:0;text-decoration:underline 1px;text-underline-offset:4px;text-decoration-color:var(--rule2)}
+button:hover{text-decoration-color:var(--ink)}
+:focus-visible{outline:1px solid var(--ink);outline-offset:3px}
+h1,h2,p{margin:0;font-size:13px}
+#note{position:fixed;left:20px;bottom:20px;width:340px;max-width:calc(100vw - 40px);background:var(--paper);border:1px solid var(--rule2);padding:16px 18px 0}
+h1{font-weight:400;padding-right:48px}
+h1 b{display:block}
+h2{font-weight:700;margin-top:19px}
+#text{margin-bottom:16px}
+#fold{position:absolute;right:18px;top:3px;color:var(--mute);text-align:right}
+#stops{display:flex;border-top:1px solid var(--rule)}
+#stops button{flex:1;min-width:0;color:var(--mute);text-decoration:none;font-variant-numeric:tabular-nums}
+#stops button:hover{color:var(--ink)}
+#stops [aria-current=true]{color:var(--ink);font-weight:700;background:var(--sage)}
+nav{display:flex;justify-content:space-between;border-top:1px solid var(--rule)}
+#prev{color:var(--mute);text-align:left}#next{text-align:right}
+#next{font-weight:700;text-decoration-color:var(--ink)}
+nav button:disabled{visibility:hidden}
+#note.shut #text,#note.shut #stops{display:none}#note.shut h2{margin:6px 0 10px}
+#tip,#full{position:fixed;top:20px;background:var(--paper);border:1px solid var(--rule2)}
+#tip{left:20px;padding:12px 14px;max-width:calc(100vw - 150px);transition:opacity .5s}
+#tip.gone{opacity:0;pointer-events:none}
+#full{right:20px;padding:0 14px}
+#load{position:fixed;inset:0;display:grid;place-content:center;padding:24px;background:linear-gradient(199deg,var(--sage) 0%,var(--sage) 25%,#fff 75%) #fff;text-align:center;transition:opacity .6s}
+#msg{margin:19px 0 12px}
+progress{appearance:none;-webkit-appearance:none;width:min(240px,70vw);height:1px;margin:auto;border:0;background:var(--rule2);color:#000}
+progress::-webkit-progress-bar{background:var(--rule2)}progress::-webkit-progress-value{background:#000}progress::-moz-progress-bar{background:#000}
+#load.done{opacity:0;pointer-events:none}
+@media(max-width:600px){#note{left:10px;right:10px;bottom:10px;width:auto;max-width:none;padding:14px 16px 0}#fold{right:16px;top:1px}#tip{left:10px;top:10px}#full{right:10px;top:10px}}
+@media(max-height:480px){#text{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<canvas id="view" tabindex="0" aria-label="3D view of the room. Drag to look, click the floor to walk, or use the arrow keys."></canvas>
+<p id="tip">Drag to look around. Click the floor to walk.</p>
+<button id="full" hidden>Full screen</button>
+<section id="note" aria-live="polite">
+  <h1><b>Canada Studios</b> Pentagon room walkthrough</h1><button id="fold" aria-expanded="true">Hide</button>
+  <h2 id="name">Entrance</h2><p id="text"></p>
+  <div id="stops"></div>
+  <nav><button id="prev">Back</button><button id="next">Next stop</button></nav>
+</section>
+<div id="load" role="status"><p><b>Canada Studios</b></p><p>Pentagon room walkthrough</p><p id="msg">Opening the walkthrough</p><progress id="bar" max="1" value="0"></progress></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>{
+// Plan is in inches: x to the right, y towards the pentagon room, z up. Eye height is 65 in.
+const STOPS=[
+ {id:'entrance',name:'Entrance',at:[0,-517],to:[0,-100,64],text:'A long, low room in white plaster leads to the pentagon room. It is 34 ft long and 11 ft wide, with three windows on each side and the far doorway set off centre.'},
+ {id:'rug',name:'Goat hair rug',at:[-28,-452],to:[30,-330,0],text:'A deep brown flatweave, 23 ft long, over rough-laid dark stone. Its seam sits off centre so that it runs towards the left side of the doorway.'},
+ {id:'shutters',name:'Shutters and windows',at:[-42,-400],to:[72,-322,60],text:'Solid white shutters on blackened knife hinges stand square to the wall when open, and bounce daylight into the room. Behind them are slim steel casements with six panes.'},
+ {id:'shelf',name:'Ledge and shelf',at:[-36,-330],to:[66,-510,124],text:'The wall steps back at 10 ft 6 in. A white painted shelf rests on that ledge around all four sides, and the ceiling above it has softly rounded edges.'},
+ {id:'doorway',name:'Doorway',at:[-14,-236],to:[32,-99,56],text:'A narrow opening, 32 in wide and 8 ft tall. A fine shadow gap marks where the two buildings meet. The limestone baseboard runs through it unbroken.'},
+ {id:'pentagon-room',name:'Pentagon room',at:[0,76],to:[0,-99,64],text:'Five plaster walls, each 12 ft long, on irregular stone the colour of basalt. The baseboard is chalky limestone, only just greyer than the walls.'},
+ {id:'oculus',name:'Oculus',at:[0,78],to:[0,-40,250],text:'The ceiling leans in on five sides to a pentagonal opening, 4 ft along each edge and about 24 ft up. The sun comes through it and lands beside the doorway.'}];
+const $=i=>document.getElementById(i),I=.0254,EYE=65,HALF=Math.PI/180,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const cv=$('view');let gl;
+const fail=t=>{$('msg').textContent=t;$('bar').hidden=true};
+// where you can stand
+const APO=99.1,PAD=15,normals=[0,1,2,3,4].map(k=>[Math.cos((-90+72*k)*HALF),Math.sin((-90+72*k)*HALF)]);
+const inHall=(x,y)=>Math.abs(x)<=66-PAD&&y>=-525+7&&y<=-117-PAD+3;
+const inRoom=(x,y)=>normals.every(n=>n[0]*x+n[1]*y<=APO-PAD);
+const inDoor=(x,y)=>x>=29&&x<=43&&y>-135&&y<-80;
+const ok=(x,y)=>inHall(x,y)||inRoom(x,y)||inDoor(x,y);
+const side=y=>y>-108?1:0;
+let me={x:0,y:-517,yaw:Math.PI/2,pitch:0},trip=null,dirty=true,stop=0,keys={};
+const look=(a,t)=>{const dx=t[0]-a[0],dy=t[1]-a[1];return{yaw:Math.atan2(dy,dx),pitch:Math.atan2((t[2]??EYE)-EYE,Math.hypot(dx,dy))}};
+const near=(a,b)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a)),mix=(a,b,t)=>a+(b-a)*t,ease=t=>t<.5?2*t*t:1-2*(1-t)*(1-t);
+function travel(x,y,end){
+  const p=[[me.x,me.y]];
+  if(side(me.y)!==side(y)){const d=[[36,-134],[36,-82]];if(side(me.y))d.reverse();p.push(...d)}
+  p.push([x,y]);
+  const len=p.slice(1).map((q,i)=>Math.hypot(q[0]-p[i][0],q[1]-p[i][1])),sum=len.reduce((a,b)=>a+b,0);
+  if(calm){Object.assign(me,{x,y},end||{});trip=null;dirty=true;return}
+  trip={p,len,sum,end,yaw:me.yaw,pitch:me.pitch,t:0,dur:Math.min(6,Math.max(end?1.4:.5,sum/75)),far:p.length>2};
+  dirty=true}
+function go(i,push=true){stop=(i+STOPS.length)%STOPS.length;const s=STOPS[stop];$('name').textContent=s.name;$('text').textContent=s.text;
+  $('prev').disabled=!stop;$('next').textContent=stop===STOPS.length-1?'Start again':'Next stop';
+  [...$('stops').children].forEach((b,k)=>b.setAttribute('aria-current',k===stop));
+  travel(s.at[0],s.at[1],look(s.at,s.to));if(push)history.replaceState(null,'','#'+s.id)}
+$('stops').innerHTML=STOPS.map((s,i)=>`<button aria-label="Stop ${i+1}, ${s.name}" title="${s.name}">${i+1}</button>`).join('');
+[...$('stops').children].forEach((b,i)=>b.onclick=()=>go(i));
+$('prev').onclick=()=>go(stop-1);$('next').onclick=()=>go(stop+1);
+$('fold').onclick=()=>{const s=$('note').classList.toggle('shut');$('fold').textContent=s?'Show':'Hide';$('fold').setAttribute('aria-expanded',!s)};
+if(document.fullscreenEnabled){$('full').hidden=false;$('full').onclick=()=>(document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()).catch(()=>{$('full').hidden=true});
+  addEventListener('fullscreenchange',()=>$('full').textContent=document.fullscreenElement?'Exit full screen':'Full screen')}
+const fromHash=()=>{const i=STOPS.findIndex(s=>'#'+s.id===location.hash);return i<0?0:i};
+addEventListener('hashchange',()=>go(fromHash(),false));
+
+const FILES={'geometry.json':0,'light-rooms.webp':0,'light-floor.webp':0,'light-rug.webp':0,'basalt-1.webp':0,'basalt-2.webp':0,'basalt-3.webp':0,'basalt-4.webp':0,'limestone.webp':0,'rug.webp':0};
+async function start(){
+  if(!window.THREE)return fail('The 3D viewer did not load. Check your connection and reload.');
+  try{gl=new THREE.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'high-performance'})}catch(e){return fail('This browser cannot show 3D. Try another browser or device.')}
+  const small=Math.min(screen.width,screen.height)<700,info=await(await fetch('model.json')).json(),total=Object.values(info.bytes).reduce((a,b)=>a+b,0);let got=0;
+  const grab=async n=>{const r=await fetch(n);if(!r.ok)throw Error(n);const rd=r.body.getReader(),c=[];for(;;){const{done,value}=await rd.read();if(done)break;c.push(value);got+=value.length;$('bar').value=Math.min(1,got/total)}return new Blob(c,{type:n.endsWith('webp')?'image/webp':''})};
+  const B={};await Promise.all(Object.keys(FILES).map(async n=>B[n]=await grab(n)));
+  $('msg').textContent='Setting the light';
+  const maxAniso=gl.capabilities.getMaxAnisotropy(),tex=async(n,tile)=>{let o={premultiplyAlpha:'none',colorSpaceConversion:'none'},b=await createImageBitmap(B[n],o).catch(()=>createImageBitmap(B[n]));
+    const lim=small?2048:gl.capabilities.maxTextureSize;if(Math.max(b.width,b.height)>lim){const k=lim/Math.max(b.width,b.height),c=document.createElement('canvas');c.width=b.width*k;c.height=b.height*k;const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(b,0,0,c.width,c.height);b.close();b=c}
+    const t=new THREE.Texture(b);t.flipY=false;t.anisotropy=Math.min(8,maxAniso);t.wrapS=t.wrapT=tile?THREE.RepeatWrapping:THREE.ClampToEdgeWrapping;t.needsUpdate=true;return t};
+  const raw=atob(JSON.parse(await B['geometry.json'].text()).data),bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);const buf=bytes.buffer,lin=c=>new THREE.Vector3(...c.map(v=>Math.pow(v/255,2.2)));
+  const flat={0:[240,237,230],2:[243,241,235],3:[14,14,14],4:[42,42,41],9:[50,47,43],11:[186,183,176],12:[172,170,166],13:[196,189,178],14:[168,163,153]},cols=[...Array(15)].map((_,i)=>lin(flat[i]||[128,128,128]));
+  const scene=new THREE.Scene();scene.background=new THREE.Color('#f1f5fd');const cam=new THREE.PerspectiveCamera(62,1,.03,60);cam.up.set(0,0,1);
+  const vert=`attribute vec4 a;attribute vec4 b;uniform vec3 lo,hi;uniform vec2 tlo,thi;varying vec2 L,T;varying float M;
+   void main(){L=vec2(b.x,1.-b.y);T=mix(tlo,thi,b.zw);M=a.w*65535.;gl_Position=projectionMatrix*modelViewMatrix*vec4(mix(lo,hi,a.xyz),1.);}`;
+  const frag=k=>`precision highp float;varying vec2 L,T;varying float M;uniform sampler2D light,t0,t1,t2,t3;uniform vec3 cols[15];uniform float A,ex;
+   vec3 lin(vec3 c){return pow(c,vec3(2.2));}float r(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+   void main(){vec3 e=min(texture2D(light,L).rgb,vec3(.985)),li=A*e/(1.-e),c;int m=int(M+.5);vec2 t=vec2(T.x,1.-T.y);
+   ${k==='rug'?'c=lin(texture2D(t0,t).rgb);':k==='floor'?'vec3 p=texture2D(t0,t).rgb,q=texture2D(t1,t).rgb,u=texture2D(t2,t).rgb,v=texture2D(t3,t).rgb;c=m==5?lin(p):m==6?lin(q):m==7?lin(u):m==8?lin(v):cols[9]*.6;':'vec3 s=texture2D(t0,t).rgb;c=cols[0];for(int i=0;i<15;i++)if(i==m)c=cols[i];if(m==1)c=lin(s);'}
+   vec3 x=c*li*ex;x=mix(x,.55+.45*(1.-exp(-(x-.55)/.45)),step(.55,x));x=mix(12.92*x,1.055*pow(max(x,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,x));gl_FragColor=vec4(x+(r(gl_FragCoord.xy)-.5)/200.,1.);}`;
+  const tx={};for(const n in FILES)if(n!=='geometry.json')tx[n]=await tex(n,!n.startsWith('light')&&n!=='rug.webp');
+  for(const g of info.groups){const geo=new THREE.BufferGeometry(),ib=new THREE.InterleavedBuffer(new Uint16Array(buf,g.v0,g.vert*8),8);
+    geo.setAttribute('a',new THREE.InterleavedBufferAttribute(ib,4,0,true));geo.setAttribute('b',new THREE.InterleavedBufferAttribute(ib,4,4,true));geo.setIndex(new THREE.BufferAttribute(new Uint32Array(buf,g.i0,g.tri*3),1));
+    const v=a=>new THREE.Vector3(...a),w=a=>new THREE.Vector2(...a),t=g.name==='floor'?[1,2,3,4].map(i=>tx[`basalt-${i}.webp`]):[tx[g.name==='rug'?'rug.webp':'limestone.webp']];
+    const m=new THREE.Mesh(geo,new THREE.ShaderMaterial({vertexShader:vert,fragmentShader:frag(g.name),side:THREE.DoubleSide,uniforms:{light:{value:tx[`light-${g.name}.webp`]},t0:{value:t[0]},t1:{value:t[1]||t[0]},t2:{value:t[2]||t[0]},t3:{value:t[3]||t[0]},cols:{value:cols},A:{value:info.A},ex:{value:9.2},lo:{value:v(g.lo)},hi:{value:v(g.hi)},tlo:{value:w(g.tlo)},thi:{value:w(g.thi)}}}));m.frustumCulled=false;scene.add(m)}
+  const ring=new THREE.Mesh(new THREE.RingGeometry(.13,.16,40),new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.75,depthTest:false}));ring.visible=false;scene.add(ring);
+  const size=()=>{const w=innerWidth,h=innerHeight;gl.setPixelRatio(Math.min(devicePixelRatio||1,2));gl.setSize(w,h,false);cam.aspect=w/h;cam.fov=w>h?62:86;if(w<=600)cam.setViewOffset(w,h,0,h*.13,w,h);else cam.clearViewOffset();cam.updateProjectionMatrix();dirty=true};addEventListener('resize',size);size();
+  const hit=e=>{const v=new THREE.Vector3(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2,.5).unproject(cam).sub(cam.position);if(v.z>-.02)return null;const k=-cam.position.z/v.z,x=(cam.position.x+v.x*k)/I,y=(cam.position.y+v.y*k)/I;
+    // no walking through walls: the floor you point at must be in sight
+    let n=Math.ceil(Math.hypot(x-me.x,y-me.y)/4),bx=me.x,by=me.y;for(let i=1;i<=n;i++){const a=mix(me.x,x,i/n),b=mix(me.y,y,i/n);if(ok(a,b)){bx=a;by=b}else if(Math.abs(a)>66||(b>-117&&!inRoom(a,b)&&!(a>20&&a<52&&b<-92)))break}
+    return[bx,by]};
+  let d=null;const hideTip=()=>$('tip').classList.add('gone');
+  cv.onpointerdown=e=>{if(!e.isPrimary)return;cv.setPointerCapture(e.pointerId);d={x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,t:e.timeStamp};cv.classList.add('drag')};
+  cv.onpointermove=e=>{if(d&&e.isPrimary){const k=cam.fov*HALF/innerHeight*1.15,dx=e.clientX-d.x,dy=e.clientY-d.y;if(Math.hypot(e.clientX-d.sx,e.clientY-d.sy)>5){d.moved=true;if(trip){trip.end=null}me.yaw+=dx*k;me.pitch=Math.max(-1.35,Math.min(1.5,me.pitch+dy*k));ring.visible=false;hideTip()}d.x=e.clientX;d.y=e.clientY;dirty=true}
+    else if(e.pointerType==='mouse'){const p=hit(e);ring.visible=!!p;if(p)ring.position.set(p[0]*I,p[1]*I,.05);dirty=true}};
+  cv.onpointerup=e=>{if(d&&!d.moved&&e.timeStamp-d.t<500){const p=hit(e);if(p){travel(p[0],p[1]);hideTip()}}d=null;cv.classList.remove('drag')};
+  cv.onpointercancel=()=>{d=null;cv.classList.remove('drag')};cv.onpointerleave=()=>{ring.visible=false;dirty=true};
+  const K={ArrowUp:'f',KeyW:'f',ArrowDown:'b',KeyS:'b',KeyA:'l',KeyD:'r',ArrowLeft:'tl',ArrowRight:'tr',KeyQ:'tl',KeyE:'tr'};
+  addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey||e.altKey||!K[e.code])return;keys[K[e.code]]=1;trip=null;dirty=true;hideTip();e.preventDefault()});
+  addEventListener('keyup',e=>{delete keys[K[e.code]]});addEventListener('blur',()=>keys={});
+  let last=performance.now();const frame=now=>{const gap=Math.max(0,(now-last)/1000),dt=Math.min(.1,gap);last=now;
+    if(trip){const q=trip;q.t=Math.min(1,q.t+Math.min(.5,gap)/q.dur);let s=ease(q.t)*q.sum,i=0;while(i<q.len.length-1&&s>q.len[i])s-=q.len[i++];const f=q.len[i]?s/q.len[i]:1;me.x=mix(q.p[i][0],q.p[i+1][0],f);me.y=mix(q.p[i][1],q.p[i+1][1],f);
+      if(q.end){const e=ease(q.t);if(q.far){const dir=Math.atan2(q.p[i+1][1]-q.p[i][1],q.p[i+1][0]-q.p[i][0]),want=q.t>.7?q.end.yaw:dir;const c=1-Math.exp(-Math.min(.5,gap)*(q.t>.7?6:3.5));me.yaw=mix(me.yaw,near(me.yaw,want),c);me.pitch=mix(me.pitch,q.t>.7?q.end.pitch:0,c)}else{me.yaw=mix(q.yaw,near(q.yaw,q.end.yaw),e);me.pitch=mix(q.pitch,q.end.pitch,e)}}
+      if(q.t>=1){if(q.end&&q.far&&Math.abs(near(me.yaw,q.end.yaw)-me.yaw)+Math.abs(me.pitch-q.end.pitch)>.004){q.t=1}else trip=null}dirty=true}
+    const m=(keys.f||0)-(keys.b||0),r=(keys.r||0)-(keys.l||0),t=(keys.tl||0)-(keys.tr||0);
+    if(m||r||t){me.yaw+=t*dt*1.5;const v=62*dt,c=Math.cos(me.yaw),s=Math.sin(me.yaw),x=me.x+(c*m+s*r)*v,y=me.y+(s*m-c*r)*v;if(ok(x,y)){me.x=x;me.y=y}else if(ok(x,me.y))me.x=x;else if(ok(me.x,y))me.y=y;dirty=true}
+    if(dirty){dirty=false;cam.position.set(me.x*I,me.y*I,EYE*I);const c=Math.cos(me.pitch);cam.lookAt(cam.position.x+Math.cos(me.yaw)*c,cam.position.y+Math.sin(me.yaw)*c,cam.position.z+Math.sin(me.pitch));gl.render(scene,cam)}
+    requestAnimationFrame(frame)};
+  const i=fromHash(),s=STOPS[i];Object.assign(me,{x:s.at[0],y:s.at[1]},look(s.at,s.to));go(i,false);trip=null;requestAnimationFrame(frame);
+  $('load').classList.add('done');setTimeout(()=>$('load').remove(),700);
+}
+const s0=STOPS[fromHash()];$('name').textContent=s0.name;$('text').textContent=s0.text;
+if(matchMedia('(pointer:coarse)').matches)$('tip').textContent='Drag to look around. Tap the floor to walk.';
+start().catch(e=>{console.error(e);fail('Part of the walkthrough did not load. Please reload the page.')});
+}</script></body></html>
