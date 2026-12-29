@@ -128,26 +128,32 @@ async function start(){
     cam.up.set(0,0,1);cam.position.set(s.at[0]*I,s.at[1]*I,EYE*I);cam.lookAt(s.to[0]*I,s.to[1]*I,s.to[2]*I);dirty=true};
   addEventListener('resize',()=>{if(!session)still()});still();
 
-  // Phone position and facing, in the model's axes but before the rig turns them.
-  const read=pose=>{const t=pose.transform,p=t.position,q=new THREE.Quaternion(t.orientation.x,t.orientation.y,t.orientation.z,t.orientation.w),
-      f=new THREE.Vector3(0,0,-1).applyQuaternion(q),u=new THREE.Vector3(0,1,0).applyQuaternion(q);
+  // Phone position and facing, in the model's axes but before the rig turns them. This reads the same
+  // camera matrix the picture is drawn with; the pose's own summary can disagree with it on some phones.
+  const lens=()=>gl.xr.getCamera(cam).cameras;
+  const read=()=>{const m=lens()[0].matrix.elements,f=new THREE.Vector3(-m[8],-m[9],-m[10]),u=new THREE.Vector3(m[4],m[5],m[6]);
     // Looking steeply up or down, the top edge of the phone says which way the person faces.
     const g=Math.abs(f.y)<.8?f:u.multiplyScalar(f.y<0?1:-1);
-    return{x:p.x,y:-p.z,z:p.y,yaw:Math.atan2(-g.z,g.x)}};
+    return{x:m[12],y:-m[14],z:m[13],yaw:Math.atan2(-g.z,g.x)}};
+  // Phone cameras are narrow, so widen the drawn view to WIDE degrees along the long side of the screen.
+  const WIDE=84;
+  const widen=()=>{for(const c of lens()){const e=c.projectionMatrix.elements,k=1/Math.tan(WIDE/2*HALF)/Math.min(e[0],e[5]);if(k<1){e[0]*=k;e[5]*=k;c.projectionMatrixInverse.copy(c.projectionMatrix).invert()}}};
   const place=(now,to)=>{const a=wrap(to.yaw-now.yaw),c=Math.cos(a),s=Math.sin(a);
-    rig.quaternion.setFromAxisAngle(Z,a).multiply(UP);rig.position.set(to.x-(c*now.x-s*now.y),to.y-(s*now.x+c*now.y),lift);rig.turn=a;rig.updateMatrixWorld(true)};
-  const inModel=now=>{const c=Math.cos(rig.turn),s=Math.sin(rig.turn);return{x:rig.position.x+c*now.x-s*now.y,y:rig.position.y+s*now.x+c*now.y,yaw:now.yaw+rig.turn}};
+    rig.quaternion.setFromAxisAngle(Z,a).multiply(UP);if(to.z)lift=to.z-now.z;rig.position.set(to.x-(c*now.x-s*now.y),to.y-(s*now.x+c*now.y),lift);rig.turn=a;rig.updateMatrixWorld(true)};
+  const inModel=now=>{const c=Math.cos(rig.turn),s=Math.sin(rig.turn);return{x:rig.position.x+c*now.x-s*now.y,y:rig.position.y+s*now.x+c*now.y,z:lift+now.z,yaw:now.yaw+rig.turn}};
   const hint=t=>{if($('hint').textContent!==t)$('hint').textContent=t;$('hint').hidden=!t};
   const show=on=>{room.visible=on;scene.background=on?sky:null;gl.setClearColor(0,on?1:0)};
 
+  // Eye height in metres at every stop; give a stop its own 'eye' for a seated view.
+  const STAND=1.6;
   const go=i=>{stop=i;const s=STOPS[i];$('name').textContent=s.name;$('text').textContent=s.text;
     [...$('stops').children].forEach((b,k)=>b.setAttribute('aria-current',k===i));
-    want={x:s.at[0]*I,y:s.at[1]*I,yaw:heading(s)};if(paused)setPause(false)};
+    want={x:s.at[0]*I,y:s.at[1]*I,z:s.eye||STAND,yaw:heading(s)};if(paused)setPause(false)};
   $('stops').innerHTML=STOPS.map((s,i)=>`<button aria-label="Stop ${i+1}, ${s.name}">${i+1}</button>`).join('');
   [...$('stops').children].forEach((b,i)=>b.onclick=()=>go(i));
   $('fold').onclick=()=>{const o=$('text').hidden;$('text').hidden=!o;$('fold').textContent=o?'Hide notes':'Notes';$('fold').setAttribute('aria-expanded',o)};
   // Paused, the camera picture shows through and the place in the model is held until the person carries on.
-  const setPause=on=>{if(on&&!here)return;paused=on;if(on)want=here;show(!on);$('pause').textContent=on?'Carry on':'Pause'};
+  const setPause=on=>{if(on&&!here)return;paused=on;if(on)want={x:here.x,y:here.y,yaw:here.yaw};show(!on);$('pause').textContent=on?'Carry on':'Pause'};
   $('pause').onclick=()=>setPause(!paused);
   $('end').onclick=()=>session&&session.end();
 
@@ -155,9 +161,7 @@ async function start(){
     if(!session){if(dirty){dirty=false;gl.render(scene,cam)}return}
     const pose=f&&f.getViewerPose(gl.xr.getReferenceSpace());
     if(!pose||pose.emulatedPosition){lostAt=lostAt||time;if(time-lostAt>600)hint('Finding your position. Move the phone slowly and point it at the floor.');if(!pose)return}else lostAt=0;
-    const now=read(pose);
-    // Floor heights are estimates. If the phone would be below the waist or above the head, assume it is held at 57 in.
-    if(!session.level){session.level=true;lift=now.z>.8&&now.z<2?0:1.45-now.z;rig.position.z=lift}
+    const now=read();widen();
     if(paused){hint('Paused. This is your own room. Face the way you want to walk, then tap Carry on.')}
     else{if(want){place(now,want);want=null}
       here=inModel(now);const x=here.x/I,y=here.y/I;
@@ -169,7 +173,7 @@ async function start(){
   const begin=async()=>{if(session||starting)return;starting=true;let s;
     try{s=await navigator.xr.requestSession('immersive-ar',{optionalFeatures:['local-floor','dom-overlay'],domOverlay:{root:$('ui')}});
       let type='local-floor';try{await s.requestReferenceSpace(type)}catch(e){type='local'}
-      gl.xr.setReferenceSpaceType(type);session=s;s.level=false;lift=0;here=null;lostAt=0;paused=false;
+      gl.xr.setReferenceSpaceType(type);session=s;lift=0;here=null;lostAt=0;paused=false;
       s.addEventListener('end',()=>{session=null;document.body.classList.remove('walking');$('intro').hidden=false;$('walk').hidden=true;hint('');show(true);setTimeout(still,0)});
       await gl.xr.setSession(s);
       // If the phone re-measures the space, stay at the same place in the model.
